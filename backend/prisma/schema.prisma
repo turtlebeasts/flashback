@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  avatar       String?   // relative path to /uploads/avatar.jpg
+
+  memories     Memory[]
+  likes        Like[]
+  comments     Comment[]
+}
+
+
+enum Visibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum EventType {
+  TEXT
+  IMAGE
+  VIDEO
+}
+
+model Memory {
+  id          Int        @id @default(autoincrement())
+  title       String
+  description String?
+  visibility  Visibility @default(PRIVATE)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // deleting a user deletes their memories (and children via cascades below)
+  owner   User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId Int
+
+  events   Event[]
+  likes    Like[]
+  comments Comment[]
+
+  @@index([ownerId, updatedAt])
+}
+
+model Event {
+  id        Int       @id @default(autoincrement())
+  title     String
+  type      EventType
+  body      String? @db.Text
+  mediaPath String?
+  mediaMime String?
+  date      DateTime
+  createdAt DateTime  @default(now())
+
+  // deleting a memory deletes its events
+  memory   Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  memoryId Int
+
+  @@index([memoryId, date])
+}
+
+model Like {
+  id Int @id @default(autoincrement())
+
+  // deleting a user deletes their likes
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  // deleting a memory deletes likes on it
+  memory   Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  memoryId Int
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, memoryId])
+  @@index([memoryId])
+}
+
+model Comment {
+  id   Int    @id @default(autoincrement())
+  body String
+
+  // deleting a user deletes their comments
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  // deleting a memory deletes comments on it
+  memory   Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  memoryId Int
+
+  createdAt DateTime @default(now())
+
+  @@index([memoryId, createdAt])
+}
